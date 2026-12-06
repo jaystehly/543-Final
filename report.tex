@@ -1,14 +1,16 @@
 \documentclass[conference]{IEEEtran}
+\usepackage{fontspec}
+\setmainfont{texgyretermes-regular.otf}[BoldFont=texgyretermes-bold.otf,ItalicFont=texgyretermes-italic.otf,BoldItalicFont=texgyretermes-bolditalic.otf]
 \usepackage{amsmath,amssymb,booktabs,pgfplots,url}
 \pgfplotsset{compat=1.17}
 \title{Three-Axis Inertial Pointing of a Rigid Spacecraft\\Pole Placement and Linear Quadratic Regulation}
-\author{\IEEEauthorblockN{Jamison Gaffney}\IEEEauthorblockA{MMAE 543, Modern Control Systems\\First draft}}
+\author{\IEEEauthorblockN{Jamison Gaffney}\IEEEauthorblockA{MMAE 543, Modern Control Systems\\Spacecraft attitude control project}}
 \begin{document}\maketitle
 \begin{abstract}
 A six-state spacecraft platform regulates its attitude using three commanded body torques. Two controllers designed about a stationary inertial reference are evaluated on the nonlinear rigid body. In a 40 s simulation, linear quadratic regulation (LQR) achieves sustained pointing error below $0.2^\circ$ in 8.82 s, compared with 14.70 s for pole placement. The faster design requires 56 percent more peak torque. A torque pulse and an inertia mismatch provide two additional comparisons with the gains held fixed.
 \end{abstract}
 \section{Pointing objective and assumptions}
-An instrument platform must recover a fixed inertial orientation after an initial pointing error or external torque. The three inputs are body torque components. The three regulated outputs are orientation errors. A rigid bus with ideal torque actuation isolates the effect of feedback tuning. A star-tracker attitude solution and a three-axis gyro are assumed to provide ideal state measurements. No separate state estimator is required for these runs. The principal moments $J=\mathrm{diag}(2,3,4)$ kg m$^2$ are illustrative simulation parameters.
+An instrument platform must recover a fixed inertial orientation after an initial pointing error or external torque. The three inputs are body torque components. The three regulated outputs are orientation errors. A rigid bus with ideal torque actuation isolates the effect of feedback tuning. A star-tracker attitude solution and a three-axis gyro are assumed to provide ideal state measurements. A second configuration supplies attitude alone and uses an observer for feedback. The principal moments $J=\mathrm{diag}(2,3,4)$ kg m$^2$ are illustrative simulation parameters.
 \section{Dynamics and operating point}
 Let $\eta=(\phi,\theta,\psi)^T$ denote roll, pitch, and yaw for $R=R_z(\psi)R_y(\theta)R_x(\phi)$ and $\omega=(p,q,r)^T$ the angular velocity in body coordinates. The desired inertial attitude is the identity. With control torque $u$ and disturbance torque $d$, angular momentum balance gives \cite{mit}
 \[
@@ -26,37 +28,101 @@ At the nominal attitude, $\eta=\omega=0$ and zero torque maintains equilibrium. 
  B=\begin{bmatrix}0\\J^{-1}\end{bmatrix},\quad C=[I\ \ 0],\quad D=0.
 \]
 Each block has dimension three. All open-loop poles are zero. An arbitrarily small initial rate produces linear growth in angle, making the linear equilibrium unstable. The columns of $[B,AB]$ span all six coordinates because $J$ is invertible. Likewise $[C^T,(CA)^T]^T=I_6$. The system is controllable and observable, hence stabilizable and detectable. Even orientation alone makes rates observable in the linear model.
-\section{Two feedback designs}
+\section{System analysis}
+\subsection{Reachable and measurable motion}
+Consider a short command along body axis $i$. The input column produces rate in direction $i$ with scale $1/J_i$. Propagating this column through $A$ gives an angle in that direction with the same scale. Explicitly, the six independent directions form
+\[
+ [B\quad AB]=\begin{bmatrix}0&J^{-1}\\J^{-1}&0\end{bmatrix}.
+\]
+Its determinant is $-\det(J^{-1})^2\ne0$. Every angle and rate can therefore be reached locally in the linear design model. The observability calculation has a physical interpretation as well. The angle is measured directly, and its first derivative at the trim equals the corresponding body rate. Stacking the measurement map and its derivative gives six independent rows. There are no hidden or unreachable modes to remove. In particular the triple double pole at zero can be shifted by feedback. Stabilizability and detectability follow even though the uncontrolled linear system fails the stability test.
+\subsection{Choice of coordinates and actuators}
+The attitude coordinates are errors about an inertially fixed reference. During this acquisition maneuver the gravity and orbital translation of the center of mass enter only through any externally imposed moment. The disturbance case specifies that moment directly. A nadir reference would rotate in inertial space and require a different nominal trajectory.
+The diagonal inertia is a choice of principal body axes, not a small-angle approximation. The three available torque directions span the body frame. This assumption matters: removing one torque column would leave its corresponding nominal double integrator unreachable.
+\begin{table}[ht]\caption{Plant, sensing, and design conventions}\centering\small
+\begin{tabular}{ll}\toprule Quantity & Definition or nominal value\\\midrule
+Attitude sequence & active $Z$--$Y$--$X$, radians internally\\
+$\omega$ & body components, rad/s\\
+$J_x,J_y,J_z$ & $2,3,4$ kg m$^2$\\
+$u,d$ & commanded and external torque, N m\\
+Reference & identity rotation, zero angular rate\\
+Initial attitude & $(8,-5,3)^\circ$\\
+Initial rate & $(0,0,0)$ rad/s\\
+Full feedback & measured angles and body rates\\
+Estimated feedback & measured angles, estimated state\\
+Initial estimate & six zeros in estimated runs\\
+\bottomrule\end{tabular}\end{table}
+
+\subsection{Size of the linearization error}
+Let both the angular deviation and rate have magnitude of order $\epsilon$. The difference between the true angle derivative and the body rate is of order $\epsilon^2$ since $T(\eta)=I+O(\epsilon)$ multiplies $\omega$. The gyroscopic moment is also of order $\epsilon^2$. These facts justify dropping both effects in the design Jacobian. Both are retained during numerical evaluation. At zero initial body rate the exact nonlinear kinematic derivative is zero even for the specified nonzero angles. This provides an initial-condition check independent of the controller.
+\section{State-space controller designs}
 Let $v=J^{-1}u$ denote acceleration commanded using the nominal inertia. Each design channel is a double integrator with $v_i=-k_p\eta_i-k_d\omega_i$. Both controllers use the same measured states and actuator mapping $u=Jv$. On the nonlinear plant the rate feedback uses the measured body rate.
 
-\subsection{Pole placement}
+\subsection{Method 2: Pole-placement baseline}
 Matching the closed-loop polynomial $s^2+k_ds+k_p$ to $(s+0.4)^2$ gives $k_p=0.16$ and $k_d=0.8$. For an initial angle $a$ and zero rate the linear response is $a(1+0.4t)e^{-0.4t}$. The repeated real poles give a monotone nominal recovery on each axis.
-\subsection{LQR}
+\subsection{Method 1: Primary LQR design}
 For each axis minimize the infinite-horizon integral of $q_1\eta_i^2+q_2\omega_i^2+v_i^2$, with $q_1=1/16$, $q_2=1/4$ and signals in SI units. For the symmetric Riccati solution $P$, the diagonal equations reduce to
 \[
  P_{12}^2=q_1,\qquad P_{22}^2=2P_{12}+q_2 .
 \]
 The stabilizing roots give $k_p=P_{12}=0.25$, $k_d=P_{22}=\sqrt{0.75}$. The two poles per axis are $-0.4330\pm0.2500\,\mathrm{i}$ s$^{-1}$. Both closed-loop Jacobians are Hurwitz, establishing local exponential stability of the corresponding smooth nonlinear equilibria. The weights impose a penalty on angular acceleration and imply different torque weights along axes with different inertias.
+\subsection{Physical gain matrices and comparison protocol}
+The columns of the gain are ordered as angle errors followed by body rates. In physical torque coordinates the first three columns form $\mathrm{diag}(J_i k_p)$ and the last three form $\mathrm{diag}(J_i k_d)$. For example, the PP roll channel commands $-0.32\phi-1.6p$ N m. With roll initially at eight degrees this yields $-0.04468$ N m. Applying the same rule to pitch and yaw gives $+0.04189$ and $-0.03351$ N m. Their Euclidean norm is $0.06981$ N m, an independent check of the first PP command. LQR scales these initial commands by $0.25/0.16$ since all rates start at zero.
+\begin{table}[ht]\caption{Implemented diagonal gain blocks by principal axis}\centering\small
+\begin{tabular}{llrrr}\toprule Design&Block&Roll&Pitch&Yaw\\\midrule
+PP & angle & .320 & .480 & .640\\
+PP & rate & 1.600 & 2.400 & 3.200\\
+LQR & angle & .500 & .750 & 1.000\\
+LQR & rate & 1.732 & 2.598 & 3.464\\\bottomrule\end{tabular}\end{table}
+These gains answer a comparison between two specified designs. Different choices of pole or state and input penalties could yield the same gains. In particular, open-ended optimization of the weights against the test set would compromise the interpretation of a performance comparison. All five scenarios use the gains in the table without retuning.
+\subsection{Cost and modal interpretation}
+For a single double integrator let $P_{11}=a$, $P_{12}=b$, and $P_{22}=c$. The off-diagonal Riccati equation gives $a=bc$. With $b=0.25$ and $c=\sqrt{0.75}$ the determinant is $ac-b^2=b(c^2-b)>0$. This selects a positive definite cost-to-go. The input cost in physical units is $u^TJ^{-T}J^{-1}u$, so equal angular acceleration on two axes has equal penalty even though the axis with larger inertia demands greater torque.
+The undamped natural frequency is $\sqrt{k_p}$ and the damping ratio is $k_d/(2\sqrt{k_p})$. Those pairs are $(0.4,1)$ for PP and $(0.5,0.8660)$ for LQR. For an initial angle $a_0$ and zero rate, the linear LQR prediction is
+\[
+ a(t)=a_0 e^{-\sigma t}\{\cos(\nu t)+(\sigma/\nu)\sin(\nu t)\},
+\]
+where $\sigma=k_d/2$ and $\nu=\sqrt{k_p-\sigma^2}$. The rates initially increase in the direction that removes the pointing error. As the axes approach the reference, the damping term reverses the commanded torque to brake the bus. Thus a sign change in a component of the command can be expected even when the attitude has a monotone response.
+\section{State estimation with attitude measurements}
+To quantify the cost of missing gyro data we also study attitude-only feedback. Both designs receive the same three exact orientation measurements and use the same continuous Luenberger observer. The six-state estimate obeys
+\[
+ \dot{\hat x}=A\hat x+Bu+L(y-C\hat x),\qquad
+ L=\begin{bmatrix}4I\\4I\end{bmatrix}.
+\]
+The input to the observer is the known commanded torque. The pulse and actual perturbed inertia are withheld. Per axis the rate update is $u_i/J_i+4(\eta_i-\hat\eta_i)$ and the angle update is $\hat\omega_i+4(\eta_i-\hat\eta_i)$. The coefficients in these updates have units s$^{-2}$ and s$^{-1}$ respectively. Both estimate blocks start at zero. The nonzero initial attitude mismatch deliberately exposes the acquisition transient.
+\subsection{Observer poles and separation}
+For $\tilde x=x-\hat x$, the nominal linear error matrix per axis is
+\[
+ A_o=\begin{bmatrix}-4&1\\-4&0\end{bmatrix}.
+\]
+Its characteristic polynomial is $(s+2)^2$. Each error mode decays faster than the controller modes. Applying $u=-K\hat x$ changes the true-state derivative to $(A-BK)x+BK\tilde x$. The combined linear state and error matrix is block triangular. Its eigenvalues are the six controller poles together with six observer poles at $-2$. This verifies local exponential stability of the undisturbed nonlinear observer-feedback system because its Jacobian has the same diagonal blocks. Separation gives nominal stability but does not predict the transient torque produced by an incorrect rate estimate.
+\subsection{Expected initial estimation transient}
+If the true initial angle is $a_0$ on one axis, the observer initially commands zero torque. Its initial angle slope is $4a_0$ and its initial rate slope is also numerically $4a_0$ in the corresponding units. For the nominal linear model the exact rate estimation error is $-4a_0 t e^{-2t}$. Its magnitude peaks at 0.5 s, although the true initial angular rate is zero. The controller uses the estimated rate as soon as it develops. This explains why the observed peak effort can exceed the full-state case even though the first command is smaller.
 \section{Numerical experiments}
 Each 40 s run begins at $(8,-5,3)$ degrees with zero angular rate. Fourth-order Runge--Kutta integrates the nonlinear equations at 0.02 s, evaluating the feedback at each stage. The mismatch case increases each plant inertia by 20 percent while preserving the nominal gains. The pulse case applies $(0.025,-0.020,0.015)$ N m in body coordinates from 10 s up to 15 s. All other initial conditions and parameters match the nominal run.
 
 The scalar pointing error is the principal rotation angle, $\alpha=\cos^{-1}((\mathrm{tr}(R)-1)/2)$. Settling time is the first sampled time after the last excursion above $0.2^\circ$. We also compute RMS angle over the entire run, peak $\|u\|_2$, and squared effort $\int_0^{40}\|u\|_2^2dt$. The latter has units (N m)$^2$ s.
-\begin{table}[ht]\centering\caption{Nonlinear pointing results. Peak torque is in N m.}
+\section{Closed-loop evaluation}
+The nominal, mismatch, and pulse runs use the six measured states. The observer experiment changes the sensing configuration while holding the nominal plant fixed. The combined experiment applies the pulse to a plant with independent inertia multipliers $(1.20,0.85,1.10)$ and uses only attitude measurements. These multipliers change both the acceleration produced by a given torque and the nonlinear gyroscopic coupling. Both controllers receive identical disturbances and measurements within each scenario.
+\begin{table}[ht]\caption{Ten nonlinear runs. Peak torque is in N m and effort in (N m)$^2$ s.}\centering\small
 \begin{tabular}{llrrrr}\toprule
 Design&Case&$t_s$ (s)&RMS ($^\circ$)&Peak&Effort\\\midrule
-PP&Nominal&14.70&2.81&.0698&.0031\\
-LQR&Nominal&8.82&2.41&.1091&.0069\\
-PP&Mismatch&13.42&2.86&.0698&.0037\\
-LQR&Mismatch&8.24&2.47&.1091&.0083\\
-PP&Pulse&27.14&3.08&.0698&.0088\\
-LQR&Pulse&22.46&2.57&.1091&.0136\\\bottomrule
-\end{tabular}\end{table}
-\newcommand{\pulseplot}[2]{\begin{tikzpicture}\begin{axis}[width=.96\columnwidth,height=4.6cm,xlabel={Time (s)},ylabel={#2},xmin=0,xmax=40,grid=major,legend style={font=\scriptsize}]
-\addplot[blue,thick] table[x=t,y=#1]{PP.dat};\addlegendentry{Pole placement}
-\addplot[red,dashed,thick] table[x=t,y=#1]{LQR.dat};\addlegendentry{LQR}
-\end{axis}\end{tikzpicture}}
-\begin{figure}[ht]\centering\pulseplot{angle}{Pointing error (deg)}\par\pulseplot{torque}{Torque norm (N m)}
-\caption{Pointing error and commanded torque during disturbance recovery. The external pulse is excluded from the commanded torque.}\end{figure}
+\input{results/rows.tex}\end{tabular}\end{table}
+\newcommand{\compareplot}[4]{\begin{figure}[ht]\centering\begin{tikzpicture}\begin{axis}[width=.90\columnwidth,height=5.5cm,xlabel={Time (s)},ylabel={#3},xmin=0,xmax=40,grid=major,legend style={font=\scriptsize}]
+\addplot[blue,thick] table[x=t,y=#2]{results/PP_#1.dat};\addlegendentry{Pole placement}
+\addplot[red,dashed,thick] table[x=t,y=#2]{results/LQR_#1.dat};\addlegendentry{LQR}
+\end{axis}\end{tikzpicture}\caption{#4}\end{figure}}
+\subsection{Acquisition and actuator demand}
+\compareplot{nominal}{angle}{Angle (deg)}{Nominal principal angle during acquisition from the common initial orientation.}
+\compareplot{nominal}{ux}{Roll torque (N m)}{Signed roll torque during nominal acquisition. The reversal brakes the initial corrective rotation.}
+The RMS calculation includes the initial offset and therefore weights large early errors heavily. Settling time depends on the last threshold crossing, including any later disturbance. In the nominal case LQR regains tolerance 5.88 s earlier while requiring more than twice the integrated squared effort. The controller with the shorter acquisition time would require more actuator capacity during startup.
+\subsection{Effect of estimating body rates}
+With nominal inertia the PP observer loop takes 15.84 s to settle compared with 14.70 s with direct sensing. For LQR the corresponding times are 11.90 and 8.82 s. The rate estimation errors have RMS norms of 1.111 and 1.111 deg/s for PP and LQR respectively. Their near equality agrees with the nominal error equation, which cancels the known control input. The estimates can differ on the nonlinear plant because each controller generates a different true trajectory.
+\compareplot{observer}{rateError}{Rate error (deg/s)}{Norm of the body-rate estimation error with zero initial estimate. The two transients nearly coincide.}
+\compareplot{observer}{torque}{Torque norm (N m)}{Torque during observer acquisition. The corresponding full-state peak demands appear in the results table.}
+Both observer runs reduce the full-window RMS angle yet require much greater effort. PP peak torque rises from 0.0698 to 0.2545 N m. As the rate estimate develops, the feedback generates a strong early correction. Judging the sensor configuration by RMS angle alone would overlook the extra torque demand and the longer final settling time.
+\subsection{Rejection of a torque pulse}
+\compareplot{pulse}{angle}{Pointing error (deg)}{Response to external body torque between 10 and 15 s.}
+\compareplot{pulse}{torque}{Torque norm (N m)}{Controller command during the pulse experiment. The external torque enters the plant independently.}
+The five-second pulse has a body-component time integral of $(0.125,-0.100,0.075)$ N m s. The nonlinear integration accounts for the moving body frame. On pulse removal the spacecraft retains both angular displacement and angular velocity. The controller must correct both before a sustained pointing tolerance can be claimed.
 \section{Robustness and interpretation}
 After pulse removal the LQR controller takes 7.46 s to recover sustained tolerance, compared with 12.14 s for pole placement. Its higher initial torque follows directly from the larger angle gain and zero initial rates. Its squared effort also exceeds the baseline in every case. The inertia change divides both effective gains by 1.2. The resulting change in damping can shorten time to a finite error band even while RMS error increases, as seen here.
 
@@ -69,8 +135,35 @@ Both controllers attenuate low-frequency input disturbances relative to the open
 \addplot[blue,domain=-2:1,samples=80] ({10^x},{(10^x)^2/sqrt((.16-(10^x)^2)^2+(.8*10^x)^2)});\addlegendentry{Pole placement}
 \addplot[red,dashed,domain=-2:1,samples=80] ({10^x},{(10^x)^2/sqrt((.25-(10^x)^2)^2+.75*(10^x)^2)});\addlegendentry{LQR}
 \end{semilogxaxis}\end{tikzpicture}\caption{Input sensitivity near the inertial pointing equilibrium.}\end{figure}
+\subsection{Independent changes in principal moments}
+Let $\rho_i=J_{i,\rm actual}/J_{i,\rm design}$. With direct sensing the linearized characteristic polynomial on axis $i$ becomes
+\[
+ s^2+(k_d/\rho_i)s+k_p/\rho_i .
+\]
+Positive $\rho_i$ preserves stability for this diagonal linearization. Both the natural frequency and damping ratio scale by $1/\sqrt{\rho_i}$. A uniform 20 percent increase reduces each by about nine percent. This explains why crossing a finite tolerance band can occur sooner even as the larger inertia raises the integrated pointing error.
+\compareplot{mismatch}{roll}{Roll (deg)}{Roll acquisition with a 20 percent increase in all true principal moments.}
+\compareplot{combined}{angle}{Pointing error (deg)}{Combined disturbance, unequal inertia errors, and attitude-only sensing.}
+\compareplot{combined}{rateError}{Rate error (deg/s)}{Estimation error under combined uncertainty. The pulse produces a second transient after initial convergence.}
+The observer predicts angular acceleration using nominal inertia and the known command. In the linearized rate error equation the residual contains $(J_a^{-1}-J^{-1})u+J_a^{-1}d$, with $J_a$ the actual inertia. The innovation corrects part of this residual once it becomes visible in attitude. The resulting rate-error RMS values are 1.116 deg/s for PP and 1.113 deg/s for LQR. Thus a short interval of degraded estimation can follow an external disturbance even after the initial estimation error has decayed.
+\subsection{Physical meaning of the sensitivity plot}
+Breaking the loop at body torque gives the forward plant $1/(J_i s^2)$ followed by the feedback gain $J_i(k_p+k_ds)$. All three nominal inertias cancel. Since torque has the same units along each axis, a Euclidean input norm is meaningful across channels. Unequal inertia changes introduce distinct factors $1/\rho_i$ into the three return ratios. The singular values then split. The angle response per unit of external torque on an axis is
+\[
+ G_{\eta d,i}(s)=\frac{1/J_i}{s^2+k_ds+k_p}.
+\]
+For a sustained roll disturbance of 0.025 N m the linear steady angles would be $0.078125$ rad for PP and $0.05$ rad for LQR. These predictions refer to a sustained load. The pulse ends after five seconds and consequently produces a different peak angle.
+\section{Reproduction and numerical checks}
+\subsection{From source to results}
+From the repository root, run \texttt{python study.py} and then \texttt{tectonic report.tex}. The standard-library Python implementation writes a CSV metrics table, ten space-delimited time histories, and a LaTeX table fragment. The time figures and summary table consume these outputs directly. No external datasets or random numbers enter the study. The frequency figure evaluates the analytic sensitivity at frequencies spanning 0.01 to 10 rad/s.
+\subsection{Units, timing and integration}
+Initialize $\phi,\theta,\psi$ in radians by converting the stated degree values once. Store $\phi,\theta,\psi,p,q,r$ followed by the six observer coordinates in the same order. In full-state runs the observer coordinates have no effect on the true plant. At every RK stage select the true or estimated state, compute torque from that stage, evaluate the nonlinear plant, and update the observer from the applied command and attitude innovation. Average the four slopes with weights $(1,2,2,1)/6$. This implements continuous feedback; 0.02 s is the numerical integration step.
+Select the pulse using the time at the left endpoint of each integration interval and hold the external torque for its four stages. This places the switch exactly at 10 and 15 s and avoids averaging the new external force into the preceding interval. Convert orientation and rate to degrees only when reporting results.
+\subsection{Metric definitions and audit checks}
+For the active rotation convention the scalar quaternion component is $q_0=c_\phi c_\theta c_\psi+s_\phi s_\theta s_\psi$, with $c_i=\cos(i/2)$ and $s_i=\sin(i/2)$. Evaluate $\alpha=2\arccos(\min(1,|q_0|))$. This equals the trace expression and selects the shortest orientation error. Each integral uses trapezoidal quadrature with half-weight endpoints. RMS quantities divide the integral of squared magnitude by the 40 s duration before taking the square root.
+Peak torque and the last out-of-band sample use all 2,001 nodes. Histories contain 401 rows at 0.1 s spacing. An endpoint outside tolerance returns an undefined settling time. Both combined cases also run at 0.01 s. The refined PP and LQR settling times are 28.73 and 23.90 s. RMS pointing errors change by less than $10^{-7}$ degree and peak torques by less than $10^{-4}$ N m. This check measures integration sensitivity within the modeled experiment.
+\subsection{Physical limits}
+The platform can produce any commanded torque instantaneously. Sustained environmental torque could eventually saturate a real wheel even as the ideal model predicts bounded attitude. The observer receives exact continuous orientation. Sensor delay and noise would require checking observer bandwidth and the resulting torque noise. The combined test exercises one specified mismatch and pulse. Local stability and these finite simulations support conclusions within the studied envelope.
 \section{Conclusion}
-For the selected gains LQR delivers faster acquisition and lower RMS pointing error with greater torque demand. A hardware choice requires an allowable torque and momentum budget. The study assumes perfect sensing, instantaneous torque, and principal-axis alignment. Further work for the final submission includes testing independent inertia changes, retuning the designs at equal peak torque, and introducing wheel torque and momentum limits.
+For the selected gains LQR delivers faster acquisition and lower RMS pointing error with greater torque demand. A hardware choice requires an allowable torque and momentum budget. The study assumes perfect sensing, instantaneous torque, and principal-axis alignment. The attitude-only observer preserved local stability but increased peak torque during acquisition. An equal-peak-torque comparison and a wheel momentum model would extend the design to actuator sizing.
 \begin{thebibliography}{1}
 \bibitem{mit} MIT OpenCourseWare, Spacecraft Attitude Dynamics, Lecture 15, 16.61 Aerospace Dynamics, Spring 2003. \url{https://ocw.mit.edu/courses/16-61-aerospace-dynamics-spring-2003/pages/lecture-notes/}
 \end{thebibliography}
