@@ -1,0 +1,78 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb,booktabs,pgfplots,url}
+\pgfplotsset{compat=1.17}
+\title{Three-Axis Inertial Pointing of a Rigid Spacecraft\\Pole Placement and Linear Quadratic Regulation}
+\author{\IEEEauthorblockN{Jamison Gaffney}\IEEEauthorblockA{MMAE 543, Modern Control Systems\\First draft}}
+\begin{document}\maketitle
+\begin{abstract}
+A six-state spacecraft platform regulates its attitude using three commanded body torques. Two controllers designed about a stationary inertial reference are evaluated on the nonlinear rigid body. In a 40 s simulation, linear quadratic regulation (LQR) achieves sustained pointing error below $0.2^\circ$ in 8.82 s, compared with 14.70 s for pole placement. The faster design requires 56 percent more peak torque. A torque pulse and an inertia mismatch provide two additional comparisons with the gains held fixed.
+\end{abstract}
+\section{Pointing objective and assumptions}
+An instrument platform must recover a fixed inertial orientation after an initial pointing error or external torque. The three inputs are body torque components. The three regulated outputs are orientation errors. A rigid bus with ideal torque actuation isolates the effect of feedback tuning. A star-tracker attitude solution and a three-axis gyro are assumed to provide ideal state measurements. No separate state estimator is required for these runs. The principal moments $J=\mathrm{diag}(2,3,4)$ kg m$^2$ are illustrative simulation parameters.
+\section{Dynamics and operating point}
+Let $\eta=(\phi,\theta,\psi)^T$ denote roll, pitch, and yaw for $R=R_z(\psi)R_y(\theta)R_x(\phi)$ and $\omega=(p,q,r)^T$ the angular velocity in body coordinates. The desired inertial attitude is the identity. With control torque $u$ and disturbance torque $d$, angular momentum balance gives \cite{mit}
+\[
+ J\dot\omega=u+d-\omega\times(J\omega).
+\]
+For example, $J_x\dot p=u_x+d_x+(J_y-J_z)qr$. Products of rates couple the three axes during the maneuver. The rotation sequence gives the exact kinematics
+\begin{align*}
+ h &= q\sin\phi+r\cos\phi,\\
+ \dot\phi &=p+h\tan\theta,\quad \dot\theta=q\cos\phi-r\sin\phi,\\
+ \dot\psi &=h/\cos\theta.
+\end{align*}
+At the nominal attitude, $\eta=\omega=0$ and zero torque maintains equilibrium. The Euler chart is smooth here. The quadratic rate term has zero derivative and the kinematic map from body rates to angle rates reduces to identity. With $x=(\eta^T,\omega^T)^T$, the linearization is
+\[
+ A=\begin{bmatrix}0&I\\0&0\end{bmatrix},\quad
+ B=\begin{bmatrix}0\\J^{-1}\end{bmatrix},\quad C=[I\ \ 0],\quad D=0.
+\]
+Each block has dimension three. All open-loop poles are zero. An arbitrarily small initial rate produces linear growth in angle, making the linear equilibrium unstable. The columns of $[B,AB]$ span all six coordinates because $J$ is invertible. Likewise $[C^T,(CA)^T]^T=I_6$. The system is controllable and observable, hence stabilizable and detectable. Even orientation alone makes rates observable in the linear model.
+\section{Two feedback designs}
+Let $v=J^{-1}u$ denote acceleration commanded using the nominal inertia. Each design channel is a double integrator with $v_i=-k_p\eta_i-k_d\omega_i$. Both controllers use the same measured states and actuator mapping $u=Jv$. On the nonlinear plant the rate feedback uses the measured body rate.
+
+\subsection{Pole placement}
+Matching the closed-loop polynomial $s^2+k_ds+k_p$ to $(s+0.4)^2$ gives $k_p=0.16$ and $k_d=0.8$. For an initial angle $a$ and zero rate the linear response is $a(1+0.4t)e^{-0.4t}$. The repeated real poles give a monotone nominal recovery on each axis.
+\subsection{LQR}
+For each axis minimize the infinite-horizon integral of $q_1\eta_i^2+q_2\omega_i^2+v_i^2$, with $q_1=1/16$, $q_2=1/4$ and signals in SI units. For the symmetric Riccati solution $P$, the diagonal equations reduce to
+\[
+ P_{12}^2=q_1,\qquad P_{22}^2=2P_{12}+q_2 .
+\]
+The stabilizing roots give $k_p=P_{12}=0.25$, $k_d=P_{22}=\sqrt{0.75}$. The two poles per axis are $-0.4330\pm0.2500\,\mathrm{i}$ s$^{-1}$. Both closed-loop Jacobians are Hurwitz, establishing local exponential stability of the corresponding smooth nonlinear equilibria. The weights impose a penalty on angular acceleration and imply different torque weights along axes with different inertias.
+\section{Numerical experiments}
+Each 40 s run begins at $(8,-5,3)$ degrees with zero angular rate. Fourth-order Runge--Kutta integrates the nonlinear equations at 0.02 s, evaluating the feedback at each stage. The mismatch case increases each plant inertia by 20 percent while preserving the nominal gains. The pulse case applies $(0.025,-0.020,0.015)$ N m in body coordinates from 10 s up to 15 s. All other initial conditions and parameters match the nominal run.
+
+The scalar pointing error is the principal rotation angle, $\alpha=\cos^{-1}((\mathrm{tr}(R)-1)/2)$. Settling time is the first sampled time after the last excursion above $0.2^\circ$. We also compute RMS angle over the entire run, peak $\|u\|_2$, and squared effort $\int_0^{40}\|u\|_2^2dt$. The latter has units (N m)$^2$ s.
+\begin{table}[ht]\centering\caption{Nonlinear pointing results. Peak torque is in N m.}
+\begin{tabular}{llrrrr}\toprule
+Design&Case&$t_s$ (s)&RMS ($^\circ$)&Peak&Effort\\\midrule
+PP&Nominal&14.70&2.81&.0698&.0031\\
+LQR&Nominal&8.82&2.41&.1091&.0069\\
+PP&Mismatch&13.42&2.86&.0698&.0037\\
+LQR&Mismatch&8.24&2.47&.1091&.0083\\
+PP&Pulse&27.14&3.08&.0698&.0088\\
+LQR&Pulse&22.46&2.57&.1091&.0136\\\bottomrule
+\end{tabular}\end{table}
+\newcommand{\pulseplot}[2]{\begin{tikzpicture}\begin{axis}[width=.96\columnwidth,height=4.6cm,xlabel={Time (s)},ylabel={#2},xmin=0,xmax=40,grid=major,legend style={font=\scriptsize}]
+\addplot[blue,thick] table[x=t,y=#1]{PP.dat};\addlegendentry{Pole placement}
+\addplot[red,dashed,thick] table[x=t,y=#1]{LQR.dat};\addlegendentry{LQR}
+\end{axis}\end{tikzpicture}}
+\begin{figure}[ht]\centering\pulseplot{angle}{Pointing error (deg)}\par\pulseplot{torque}{Torque norm (N m)}
+\caption{Pointing error and commanded torque during disturbance recovery. The external pulse is excluded from the commanded torque.}\end{figure}
+\section{Robustness and interpretation}
+After pulse removal the LQR controller takes 7.46 s to recover sustained tolerance, compared with 12.14 s for pole placement. Its higher initial torque follows directly from the larger angle gain and zero initial rates. Its squared effort also exceeds the baseline in every case. The inertia change divides both effective gains by 1.2. The resulting change in damping can shorten time to a finite error band even while RMS error increases, as seen here.
+
+At the torque input the nominal linear return ratio is $L=(k_ds+k_p)I_3/s^2$. Since the three diagonal terms coincide, the largest singular value of $S=(I+L)^{-1}$ equals
+\[
+ \bar\sigma(S(j\omega))=\frac{\omega^2}{\sqrt{(k_p-\omega^2)^2+(k_d\omega)^2}} .
+\]
+Both controllers attenuate low-frequency input disturbances relative to the open loop. Absolute pointing error under a sustained torque tends to $(k_pJ)^{-1}d$ in the linear model. Torque rejection and zero steady pointing bias are therefore distinct design criteria.
+\begin{figure}[ht]\centering\begin{tikzpicture}\begin{semilogxaxis}[width=.96\columnwidth,height=4.8cm,xlabel={Frequency (rad/s)},ylabel={Maximum singular value},grid=major,legend pos=south east,legend style={font=\scriptsize}]
+\addplot[blue,domain=-2:1,samples=80] ({10^x},{(10^x)^2/sqrt((.16-(10^x)^2)^2+(.8*10^x)^2)});\addlegendentry{Pole placement}
+\addplot[red,dashed,domain=-2:1,samples=80] ({10^x},{(10^x)^2/sqrt((.25-(10^x)^2)^2+.75*(10^x)^2)});\addlegendentry{LQR}
+\end{semilogxaxis}\end{tikzpicture}\caption{Input sensitivity near the inertial pointing equilibrium.}\end{figure}
+\section{Conclusion}
+For the selected gains LQR delivers faster acquisition and lower RMS pointing error with greater torque demand. A hardware choice requires an allowable torque and momentum budget. The study assumes perfect sensing, instantaneous torque, and principal-axis alignment. Further work for the final submission includes testing independent inertia changes, retuning the designs at equal peak torque, and introducing wheel torque and momentum limits.
+\begin{thebibliography}{1}
+\bibitem{mit} MIT OpenCourseWare, Spacecraft Attitude Dynamics, Lecture 15, 16.61 Aerospace Dynamics, Spring 2003. \url{https://ocw.mit.edu/courses/16-61-aerospace-dynamics-spring-2003/pages/lecture-notes/}
+\end{thebibliography}
+\end{document}
+
