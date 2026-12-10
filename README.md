@@ -29,6 +29,10 @@ comparisons.py uses NumPy for the 12-state eigenvalues and the dynamic observer-
 
 Present Spacecraft_Attitude_Control.pptx in Slide Show or Presenter View. The 11-slide talk runs about nine minutes with timed speaker notes. Slide 10 replays the combined case at twice simulation speed. Its PDF equivalent shows the completed trajectories. The original interactive replay is available through python demo.py.
 
+In the interactive demo, choose a scenario and click **Export GIF** to save its full 40-second simulation as a roughly 20-second animation. The export works at any point in the replay. It requires Pillow (`python -m pip install Pillow`). You can also export without opening Tk:
+
+    python demo.py --case combined --export-gif combined_simulation.gif
+
 To rebuild the presentation after generating simulation results:
 
     python -m pip install Pillow PyMuPDF python-pptx

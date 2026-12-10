@@ -1,4 +1,4 @@
-"""Render the recorded combined-case trajectories as a one-pass GIF and PDF still."""
+"""Render recorded trajectories as a one-pass GIF."""
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
@@ -7,6 +7,13 @@ SIZE = (1280, 720)
 INK = "#12334b"
 TEAL = "#007572"
 RUST = "#b04a21"
+SCENARIOS = {
+    "nominal": "Nominal inertia and full-state sensing",
+    "mismatch": "20% inertia increase and full-state sensing",
+    "pulse": "Full-state sensing with an external torque pulse",
+    "observer": "Attitude-only sensing and nominal inertia",
+    "combined": "Attitude-only sensing, unequal inertia, external torque pulse",
+}
 
 
 def text(draw, pos, label, size, *, color=INK, anchor="la", bold=False):
@@ -15,21 +22,23 @@ def text(draw, pos, label, size, *, color=INK, anchor="la", bold=False):
               stroke_width=int(bold), stroke_fill=color)
 
 
-def read_trace(method):
-    data = (ROOT/"results"/f"{method}_combined.dat").read_text().splitlines()
+def read_trace(method, scenario):
+    data = (ROOT/"results"/f"{method}_{scenario}.dat").read_text().splitlines()
     return [tuple(map(float, row.split()[:3])) for row in data[1:]]
 
 
-def render(traces, index):
+def render(traces, index, scenario):
     image = Image.new("RGB", SIZE, "white")
     draw = ImageDraw.Draw(image)
     time = traces[0][index][0]
-    text(draw, (55,42), "Combined simulation", 44, bold=True)
-    text(draw, (55,101), "Attitude-only sensing, unequal inertia, external torque pulse", 25)
+    text(draw, (55,42), f"{scenario.title()} simulation", 44, bold=True)
+    text(draw, (55,101), SCENARIOS[scenario], 25)
     text(draw, (1225,54), f"{time:4.1f} / 40 s", 29, anchor="ra")
     text(draw, (55,155), "Pole placement", 24, color=TEAL, bold=True)
     text(draw, (265,155), "LQR", 24, color=RUST, bold=True)
-    text(draw, (1225,155), "Shaded interval: torque pulse (10–15 s)", 23, anchor="ra")
+    has_pulse = scenario in ("pulse", "combined")
+    if has_pulse:
+        text(draw, (1225,155), "Shaded interval: torque pulse (10–15 s)", 23, anchor="ra")
 
     for left, column, top_label, scale, ticks in (
         (105,1,"Pointing error (deg)",11.,[0,2,4,6,8,10]),
@@ -40,7 +49,8 @@ def render(traces, index):
         def pos(t, value):
             return left+(right-left)*t/40, bottom-(bottom-top)*value/scale
 
-        draw.rectangle((pos(10,scale)[0],top,pos(15,0)[0],bottom), fill="#fff1d8")
+        if has_pulse:
+            draw.rectangle((pos(10,scale)[0],top,pos(15,0)[0],bottom), fill="#fff1d8")
         for value in ticks:
             y = pos(0,value)[1]
             draw.line((left,y,right,y),fill="#dce5eb",width=2)
@@ -63,21 +73,25 @@ def render(traces, index):
         text(draw,(left,203),top_label,25,bold=True)
         text(draw,((left+right)/2,613),"Simulation time (s)",22,anchor="mt")
 
-    text(draw,(55,670),"0.2° pointing tolerance  |  LQR settles at 23.90 s, pole placement at 28.74 s",23)
-    text(draw,(1225,670),"10",21,anchor="ra")
+    text(draw,(55,670),"Dashed line: 0.2° pointing tolerance  |  Playback: 2× simulation speed",23)
     return image
 
 
-def main():
-    traces = [read_trace(method) for method in ("PP","LQR")]
-    still = render(traces, len(traces[0])-1)
-    still.save(ROOT/"simulation_still.png")
+def export_replay(scenario, output, *, still_output=None):
+    """Save the full selected case, independent of the live replay position."""
+    traces = [read_trace(method, scenario) for method in ("PP","LQR")]
+    last = len(traces[0])-1
+    still = render(traces, last, scenario)
+    if still_output is not None:
+        still.save(still_output)
     palette = still.quantize(colors=128)
-    frames = [render(traces, i).quantize(palette=palette, dither=Image.Dither.NONE)
-              for i in range(0, len(traces[0]), 4)]
-    frames[0].save(ROOT/"simulation.gif", save_all=True, append_images=frames[1:],
+    indices = [*range(0, last, 4), last]
+    frames = [render(traces, i, scenario).quantize(palette=palette, dither=Image.Dither.NONE)
+              for i in indices]
+    frames[0].save(output, format="GIF", save_all=True, append_images=frames[1:],
                    duration=[200]*(len(frames)-1)+[3000], optimize=True, disposal=1)
 
 
 if __name__ == "__main__":
-    main()
+    export_replay("combined", ROOT/"simulation.gif",
+                  still_output=ROOT/"simulation_still.png")

@@ -1,13 +1,39 @@
 """Replay the verified nonlinear trajectories for a course presentation."""
+import argparse
 from pathlib import Path
+
+CASES = ("nominal", "mismatch", "pulse", "observer", "combined")
+
+
+def save_gif(scenario, destination):
+    # Import lazily so the on-screen replay still runs without Pillow.
+    from render_replay import export_replay
+    export_replay(scenario, destination)
+
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--case", choices=CASES, default="combined")
+parser.add_argument("--export-gif", type=Path, metavar="PATH",
+                    help="Export the entire selected run and exit without opening Tk.")
+args = parser.parse_args()
+if args.export_gif is not None:
+    try:
+        save_gif(args.case, args.export_gif)
+    except ModuleNotFoundError as error:
+        if error.name != "PIL":
+            raise
+        parser.exit(1, "GIF export requires Pillow. Install it with: python -m pip install Pillow\n")
+    print(f"Saved {args.export_gif.resolve()}")
+    raise SystemExit
+
 import tkinter as tk
-from tkinter import ttk
+from tkinter import filedialog, messagebox, ttk
 
 root = tk.Tk()
 root.title("Spacecraft pointing | nonlinear simulation replay")
-case = tk.StringVar(value="combined")
+case = tk.StringVar(value=args.case)
 menu = ttk.Combobox(root, textvariable=case, state="readonly",
-                    values=("nominal", "mismatch", "pulse", "observer", "combined"))
+                    values=CASES)
 menu.pack()
 canvas = tk.Canvas(root, width=760, height=420, background="white")
 canvas.pack()
@@ -53,7 +79,29 @@ def replay(*_):
     frame()
 
 
+def export_selected():
+    scenario = case.get()
+    destination = filedialog.asksaveasfilename(
+        parent=root, title="Export simulation GIF", defaultextension=".gif",
+        filetypes=[("GIF animation", "*.gif")], initialfile=f"{scenario}_simulation.gif",
+    )
+    if not destination:
+        return
+    try:
+        save_gif(scenario, destination)
+    except ModuleNotFoundError as error:
+        if error.name != "PIL":
+            raise
+        messagebox.showerror("GIF export",
+                             "Install Pillow with: python -m pip install Pillow", parent=root)
+    except OSError as error:
+        messagebox.showerror("GIF export failed", str(error), parent=root)
+    else:
+        messagebox.showinfo("GIF exported", f"Saved to {destination}", parent=root)
+
+
 menu.bind("<<ComboboxSelected>>", replay)
 ttk.Button(root,text="Replay",command=replay).pack()
+ttk.Button(root,text="Export GIF",command=export_selected).pack()
 replay()
 root.mainloop()
