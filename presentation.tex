@@ -12,6 +12,7 @@
 \addplot[teal,very thick] table[x=t,y=#2]{results/PP_#1.dat};\addlegendentry{Pole placement}
 \addplot[rust,thick,dashed] table[x=t,y=#2]{results/LQR_#1.dat};\addlegendentry{LQR}
 \end{axis}\end{tikzpicture}}
+\input{comparison_plots.tex}
 \begin{document}
 \begin{frame}
 \vfill{\large MMAE 543 \quad Modern Control Systems}\par\medskip
@@ -91,7 +92,7 @@ After removal, LQR regains tolerance in \textbf{7.46 s}; pole placement takes \t
 \begin{columns}[c]\column{.51\linewidth}
 \pairplot{observer}{rateError}{Rate error norm (deg/s)}{8}{\linewidth}
 \column{.48\linewidth}
-\small$\dot{\hat x}=A\hat x+Bu+L(y-C\hat x)$\\[5pt]
+\small$\frac{d\hat x}{dt}=A\hat x+Bu+L(y-C\hat x)$\\[5pt]
 $L=[4I\ \ 4I]^T,\quad\hat x(0)=0$.\\[6pt]
 Per-axis observer poles: $-2,-2$ s$^{-1}$.\\[6pt]
 Rate-error RMS: $1.111^\circ$/s for each design over 40 s.\\[6pt]
@@ -99,6 +100,23 @@ LQR peak torque rises from 0.1091 to 0.2946 N m during acquisition.
 \end{columns}
 \end{frame}
 \note{5:10--6:10. Here the controller receives estimates of angle and rate from attitude measurements alone. The observer knows the commanded torque. Its initial estimate is zero even though the vehicle starts rotated. The innovation first drives a rate estimate, which explains that early spike. Point out that the two curves nearly coincide. In the nominal linear error dynamics the known command cancels. The combined plant and estimation-error matrix is block triangular, so its poles are the controller poles together with the observer poles. The loop remains locally stable, but estimation changes the transient. LQR settles at 11.90 seconds rather than 8.82 seconds with direct measurement.}
+\begin{frame}{At equal peak torque, damping changes settling time}
+\begin{columns}\column{.53\linewidth}\tradeplot{\linewidth}
+\column{.45\linewidth}
+At $0.06981$ N m and $\omega_n=0.4$ rad/s:\\[4pt]
+Critical damping: \textbf{14.70 s}\\
+Lower damping: \textbf{11.02 s}\\[6pt]
+Either design method can realize the same poles.
+\end{columns}\end{frame}
+\note{6:10--6:50. Point vertically between markers at the same torque. We swept the same nine natural frequencies with two damping ratios. With both peak torque and natural frequency matched, the less damped tuning still saves 3.68 seconds on this maneuver. It also spends more integrated effort. This qualifies the original comparison: the trade belongs to the tuning and the chosen settling band. Pole placement can reproduce the LQR poles.}
+\begin{frame}{Unequal inertia splits the observer-loop sensitivity}
+\begin{columns}\column{.54\linewidth}\freqplot{\linewidth}{S}{LQR}
+\column{.44\linewidth}
+Inertia errors: $+20\%,-15\%,+10\%$.\\[5pt]
+Peak sensitivity: \textbf{1.52} on pitch (LQR), versus \textbf{1.44} (PP).\\[5pt]
+Largest pole real part: $-0.302$ s$^{-1}$ (LQR) and $-0.258$ s$^{-1}$ (PP).
+\end{columns}\end{frame}
+\note{6:50--7:30. Follow the pitch trace near its hump. Each axis now has a different actual inertia but the observer still uses the nominal model. The resulting axis sensitivity magnitudes are the singular values up to ordering. Both output-feedback systems remain locally stable at this mismatch, as checked using all twelve numerical eigenvalues. Near these frequencies some disturbance components are amplified.}
 \begin{frame}[fragile]{Simulation demonstration in VS Code}
 \textbf{Run now}\quad VS Code $\rightarrow$ Terminal $\rightarrow$ PowerShell
 \begin{verbatim}
@@ -110,16 +128,16 @@ py demo.py
 
 Watch the startup torque peak, the pulse response, and the final return to tolerance. Blue is pole placement; red is LQR.
 \end{frame}
-\note{6:10--7:40. Before class, open the repository terminal and run py study.py once to regenerate results. At this slide switch to the terminal and launch py demo.py. The GUI starts the combined replay automatically. Select combined or click Replay if needed. Each forty-second simulation plays in roughly twenty seconds. During the first pass, point to the upper error panel when the pulse arrives. Replay and point to the command peak in the lower panel. Explain that the observer knows neither the altered inertias nor the pulse. LQR settles at 23.90 seconds versus 28.74 for PP. If the GUI fails, use the combined-response plot on the next slide. Return to the deck at 7:40.}
-\begin{frame}{The actuator budget determines which tuning fits}
+\note{7:30--8:50. Before class, open the repository terminal and run py study.py once to regenerate results. At this slide switch to the terminal and launch py demo.py. The GUI starts the combined replay automatically. Select combined or click Replay if needed. Each forty-second simulation plays in roughly twenty seconds. During the first pass, point to the upper error panel when the pulse arrives. Replay and point to the command peak in the lower panel. Explain that the observer knows neither the altered inertias nor the pulse. LQR settles at 23.90 seconds versus 28.74 for PP. If the GUI fails, use the combined-response plot on the next slide. Return to the deck at 8:50.}
+\begin{frame}{Conclusion and limits of the actuator comparison}
 \begin{columns}[c]\column{.52\linewidth}
 \pairplot{combined}{angle}{Pointing error (deg)}{40}{\linewidth}
 \column{.46\linewidth}\small
 \textbf{Combined case}\\[3pt]
 LQR settles 4.84 s earlier. Its peak command is 0.295 N m versus 0.255 N m for pole placement.\\[9pt]
 \textbf{Design implication}\\[3pt]
-Size the actuator for observer acquisition as well as nominal pointing. Check wheel torque and momentum limits before selecting hardware.
+Ideal torques and exact sensing. Actual wheel capacity, noise and saturation still need testing.
 \end{columns}
 \end{frame}
-\note{7:40--8:35. This is the combined run just shown in the replay. The fallback curve also lets us read the entire trajectory at once. Notice that both controllers recover despite the parameter errors and the pulse. The ordering of settling times survives this case, but the torque required by either design is much larger with observer initialization than in nominal full-state operation. These are ideal body torques for one simulated spacecraft. Actual wheel speed, momentum storage and sensor noise would need separate checks. My conclusion for the specified gains is faster reacquisition with LQR and lower peak torque with pole placement. Finish at 8:35, leaving 85 seconds in the slot.}
+\note{8:50--9:35. This is the combined run just shown in the replay. The fallback curve also lets us read the entire trajectory at once. Notice that both controllers recover despite the parameter errors and the pulse. The ordering of settling times survives this case, but the torque required by either design is much larger with observer initialization than in nominal full-state operation. These are ideal body torques for one simulated spacecraft. Actual wheel speed, momentum storage and sensor noise would need separate checks. My conclusion for the specified gains is faster reacquisition with LQR and lower peak torque with pole placement. Finish at 9:35, leaving 25 seconds in the slot.}
 \end{document}

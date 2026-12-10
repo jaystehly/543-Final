@@ -1,0 +1,9 @@
+\newcommand{\tradeplot}[1]{\begin{tikzpicture}\begin{axis}[width=#1,height=4.5cm,grid=major,xlabel={Peak torque (N m)},ylabel={Settling time (s)},legend style={font=\scriptsize},tick label style={font=\scriptsize}]
+\addplot[blue,mark=o] table[x=peak,y=settle]{results/PP_trade.dat};\addlegendentry{PP}
+\addplot[red,dashed,mark=triangle] table[x=peak,y=settle]{results/LQR_trade.dat};\addlegendentry{LQR}
+\end{axis}\end{tikzpicture}}
+\newcommand{\freqplot}[3]{\begin{tikzpicture}\begin{semilogxaxis}[width=#1,height=4.2cm,xlabel={Frequency (rad/s)},ylabel={$|#2_i|$},grid=major,legend style={font=\tiny,legend columns=3},tick label style={font=\scriptsize},xmin=.01,xmax=100]
+\addplot[blue] table[x=w,y=#2x]{results/#3_frequency.dat};\addlegendentry{$x$}
+\addplot[red,dashed] table[x=w,y=#2y]{results/#3_frequency.dat};\addlegendentry{$y$}
+\addplot[black,dotted,thick] table[x=w,y=#2z]{results/#3_frequency.dat};\addlegendentry{$z$}
+\end{semilogxaxis}\end{tikzpicture}}

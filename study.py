@@ -15,12 +15,12 @@ def norm(x):
     return sqrt(sum(v*v for v in x))
 
 
-def simulate(method, case, dt):
-    kp, kd = GAINS[method]
+def simulate(method, case, dt, *, gains=None, observer_pole=2., integral_gain=0.):
+    kp, kd = GAINS[method] if gains is None else gains
     estimated = case in ("observer", "combined")
     scale = {"mismatch": (1.2,)*3, "combined": (1.2, .85, 1.1)}.get(case, (1.,)*3)
     inertia = [j*s for j, s in zip(J0, scale)]
-    x = INITIAL + [0.]*6
+    x = INITIAL + [0.]*9
     history = []
     effort = angle_sum = rate_sum = peak = 0.
     last = -1
@@ -28,7 +28,7 @@ def simulate(method, case, dt):
 
     def command(state):
         a = state[6:] if estimated else state[:6]
-        return [-j*(kp*a[i]+kd*a[i+3]) for i,j in enumerate(J0)]
+        return [-j*(kp*a[i]+kd*a[i+3]+integral_gain*state[12+i]) for i,j in enumerate(J0)]
 
     def rhs(state, d):
         phi, theta, _, p, q, r = state[:6]
@@ -39,8 +39,9 @@ def simulate(method, case, dt):
         a = [(u[i]+d[i]+gx[i])/inertia[i] for i in range(3)]
         innovation = [state[i]-state[i+6] for i in range(3)]
         return ([p+h*sin(theta)/cos(theta), q*cos(phi)-r*sin(phi), h/cos(theta)]
-                + a + [state[9+i]+4*innovation[i] for i in range(3)]
-                + [u[i]/J0[i]+4*innovation[i] for i in range(3)])
+                + a + [state[9+i]+2*observer_pole*innovation[i] for i in range(3)]
+                + [u[i]/J0[i]+observer_pole**2*innovation[i] for i in range(3)]
+                + list(state[:3]))
 
     for k in range(steps+1):
         t = k*dt
@@ -60,7 +61,7 @@ def simulate(method, case, dt):
             history.append([t,angle,norm(u),rate_error,*map(degrees,x[:6]),*u])
         if k == steps:
             break
-        pulse = case in ("pulse","combined") and 10 <= t < 15
+        pulse = (case in ("pulse","combined") and 10 <= t < 15) or (case=="sustained" and t>=10)
         d = (.025,-.020,.015) if pulse else (0.,)*3
         def shift(slope, factor):
             return [v+factor*dt*w for v,w in zip(x,slope)]
