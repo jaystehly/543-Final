@@ -27,7 +27,7 @@ results/metrics.csv includes the ten runs. results/rows.tex is generated from th
 
 comparisons.py uses NumPy for the 12-state eigenvalues and the dynamic observer-loop return ratio. The nonlinear sweeps reuse study.simulate. In results/, the trade files record natural frequency, measured peak torque, settling time and squared effort. The band files record observer pole, settling time, peak torque and rate-error RMS. Frequency files report per-axis magnitudes for S and T on a 401-point grid in rad/s. Poles are stored as real and imaginary parts in inverse seconds. The load files compare LQR and LQI with sustained torque, with angle and roll in degrees. The supplemental paper sections and their plotting macros are in comparison_analysis.tex and comparison_plots.tex.
 
-Present Spacecraft_Attitude_Control.pptx in Slide Show or Presenter View. The 11-slide talk runs about nine minutes with timed speaker notes. Slide 10 replays the combined case at twice simulation speed. Its PDF equivalent shows the completed trajectories. The original interactive replay is available through python demo.py.
+Present Spacecraft_Attitude_Control_Themed.pptx in Slide Show or Presenter View. The 11-slide talk runs about nine minutes. Use presentation_script.md to rehearse or read the embedded speaker notes. On slide 10, use Insert > Pictures > This Device to place your GIF over the editable 16:9 box. The scenario and comparison values are on the right. The original interactive replay is available through python demo.py.
 
 In the interactive demo, choose a scenario and click **Export GIF** to save its full 40-second simulation as a roughly 20-second animation. The export works at any point in the replay. It requires Pillow (`python -m pip install Pillow`). You can also export without opening Tk:
 
@@ -40,6 +40,7 @@ To rebuild the presentation after generating simulation results:
     tectonic presentation.tex
     python export_presentation.py
 
-The LaTeX source contains the editable slide content. The PowerPoint packages the rendered slides and speaker notes, with an embedded GIF on slide 10.
+The LaTeX source contains the editable slide content. The PowerPoint packages the rendered slides and speaker notes, with editable scenario information and a GIF insertion area on slide 10.
 
 The paper is prepared as an individual project. All plant parameters are simulation assumptions.
+
